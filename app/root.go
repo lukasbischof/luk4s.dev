@@ -3,7 +3,7 @@ package app
 import (
 	"database/sql"
 	"fmt"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/lukasbischof/luk4s.dev/app/forum"
 	"github.com/lukasbischof/luk4s.dev/app/hcaptcha"
 	"golang.org/x/text/language"
@@ -12,16 +12,16 @@ import (
 )
 
 func MountRoot(app *fiber.App, db *sql.DB) {
-	app.Get("/", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error {
 		return renderIndex(c, db)
 	})
 
-	app.Post("/forum", func(c *fiber.Ctx) error {
+	app.Post("/forum", func(c fiber.Ctx) error {
 		return handleForumEntryCreateRequest(c, db)
 	})
 }
 
-func renderIndex(c *fiber.Ctx, db *sql.DB) error {
+func renderIndex(c fiber.Ctx, db *sql.DB) error {
 	visitorCount, err := IncreaseVisitorCount(db)
 	if err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
@@ -46,9 +46,9 @@ func renderIndex(c *fiber.Ctx, db *sql.DB) error {
 	})
 }
 
-func handleForumEntryCreateRequest(c *fiber.Ctx, db *sql.DB) error {
+func handleForumEntryCreateRequest(c fiber.Ctx, db *sql.DB) error {
 	entry := new(forum.Entry)
-	if err := c.BodyParser(entry); err != nil {
+	if err := c.Bind().Body(entry); err != nil {
 		return c.Status(fiber.StatusBadRequest).SendString(err.Error())
 	}
 
@@ -70,5 +70,5 @@ func handleForumEntryCreateRequest(c *fiber.Ctx, db *sql.DB) error {
 		return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
-	return c.Redirect("/")
+	return c.Redirect().To("/")
 }

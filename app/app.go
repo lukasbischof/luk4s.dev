@@ -8,10 +8,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/compress"
-	"github.com/gofiber/fiber/v2/middleware/etag"
-	"github.com/gofiber/template/pug"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/compress"
+	"github.com/gofiber/fiber/v3/middleware/etag"
+	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/gofiber/template/pug/v3"
 	"github.com/rs/zerolog"
 	sqldblogger "github.com/simukti/sqldb-logger"
 	"github.com/simukti/sqldb-logger/logadapter/zerologadapter"
@@ -28,13 +29,15 @@ func Run() {
 	MountRoot(app, db)
 	MountAdmin(app, db)
 
-	app.Use(func(c *fiber.Ctx) error {
+	app.Use(func(c fiber.Ctx) error {
 		return c.
 			Status(fiber.StatusNotFound).
 			SendString("Sorry can't find that!")
 	})
 
-	log.Fatal(app.Listen(":3000"))
+	log.Fatal(app.Listen(":3000", fiber.ListenConfig{
+		EnablePrefork: getEnv("PREFORK", "0") == "1",
+	}))
 }
 
 func boot() (*fiber.App, *sql.DB) {
@@ -47,12 +50,11 @@ func boot() (*fiber.App, *sql.DB) {
 	})
 
 	app := fiber.New(fiber.Config{
-		Views:                   engine,
-		AppName:                 "luk4s.dev",
-		ViewsLayout:             "layouts/application",
-		ServerHeader:            "wordprezz",
-		EnableTrustedProxyCheck: true,
-		Prefork:                 getEnv("PREFORK", "0") == "1",
+		Views:        engine,
+		AppName:      "luk4s.dev",
+		ViewsLayout:  "layouts/application",
+		ServerHeader: "wordprezz",
+		TrustProxy:   true,
 	})
 
 	app.Use(compress.New(compress.Config{
@@ -60,14 +62,14 @@ func boot() (*fiber.App, *sql.DB) {
 	}))
 
 	app.Use(etag.New())
-	app.Use(func(c *fiber.Ctx) error {
+	app.Use(func(c fiber.Ctx) error {
 		c.Accepts("html", "text/html")
 		return c.Next()
 	})
-	app.Static("/public", "./public", fiber.Static{
+	app.Use("/public", static.New("./public", static.Config{
 		Compress: true,
 		Browse:   os.Getenv("APP_ENV") == "development",
-	})
+	}))
 
 	db := connectDB()
 	err := InitializeDatabase(db)
